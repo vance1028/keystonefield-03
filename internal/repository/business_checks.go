@@ -49,3 +49,21 @@ func validateResultTarget(ctx context.Context, q sqler, sampleID, batchID string
 	}
 	return nil
 }
+
+func (p *Postgres) ResultSampleID(ctx context.Context, resultID string) (string, error) {
+	return resultSampleID(ctx, p.pool, resultID)
+}
+
+func (t *transaction) ResultSampleID(ctx context.Context, resultID string) (string, error) {
+	return resultSampleID(ctx, t.tx, resultID)
+}
+
+func resultSampleID(ctx context.Context, q sqler, resultID string) (string, error) {
+	var sampleID string
+	if err := q.QueryRow(ctx, `SELECT sample_id FROM test_results WHERE id=$1`, resultID).Scan(&sampleID); err == pgx.ErrNoRows {
+		return "", domain.ErrNotFound
+	} else if err != nil {
+		return "", fmt.Errorf("get result sample: %w", err)
+	}
+	return sampleID, nil
+}

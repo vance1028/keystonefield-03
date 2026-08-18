@@ -249,6 +249,19 @@ func (s *Service) SubmitResult(ctx context.Context, meta RequestMeta, in reposit
 
 func (s *Service) ReviewResult(ctx context.Context, meta RequestMeta, resultID, sampleID string, accepted bool, resultVersion, sampleVersion int64) error {
 	return s.repo.InTx(ctx, func(tx repository.Repository) error {
+		result, ok := tx.(interface {
+			ResultSampleID(context.Context, string) (string, error)
+		})
+		if !ok {
+			return fmt.Errorf("result query repository unavailable")
+		}
+		actualSampleID, err := result.ResultSampleID(ctx, resultID)
+		if err != nil {
+			return err
+		}
+		if actualSampleID != sampleID {
+			return fmt.Errorf("result and sample do not match: %w", domain.ErrConflict)
+		}
 		if err := tx.ApproveResult(ctx, resultID, accepted, resultVersion, s.now()); err != nil {
 			return err
 		}
